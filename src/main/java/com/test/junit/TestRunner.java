@@ -1,11 +1,8 @@
 package com.test.junit;
 
-import com.test.junit.anotation.AfterAll;
-import com.test.junit.anotation.AfterMethod;
-import com.test.junit.anotation.BeforeAll;
-import com.test.junit.anotation.BeforeMethod;
-import com.test.junit.anotation.Test;
+import com.test.junit.anotation.*;
 import com.test.junit.assertion.AssertionsRuntimeException;
+import com.test.junit.timeout.TimeoutRuntimeException;
 
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Constructor;
@@ -77,9 +74,17 @@ public class TestRunner {
         methods.forEach(method -> {
             try {
                 method.setAccessible(true);
+                long startTestTime = System.currentTimeMillis();
                 invokeMethods(instance, beforeEachMethods);
                 method.invoke(instance);
                 invokeMethods(instance, afterEachMethods);
+                long endTestTime = System.currentTimeMillis();
+                if (method.isAnnotationPresent(Description.class)) {
+                    handleDescription(method);
+                }
+                if (method.isAnnotationPresent(Timeout.class)) {
+                    checkIfTimeoutExceeded(method, endTestTime, startTestTime);
+                }
                 handleSunnyDayScenario(method);
             } catch (InvocationTargetException e) {
                 if (e.getCause() instanceof AssertionsRuntimeException) {
@@ -88,19 +93,54 @@ public class TestRunner {
                 }
             } catch (IllegalAccessException e) {
                 throw new RuntimeException(e);
+            } catch (TimeoutRuntimeException e) {
+                handleTimeoutMessage(method, e);
             }
         });
     }
 
+    private static void checkIfTimeoutExceeded(Method method, long endTestTime, long startTestTime) {
+        Timeout timeout = method.getAnnotation(Timeout.class);
+        TimeUnit timeUnit = timeout.timeUnit();
+        long testDuration = getTestDuration(endTestTime, startTestTime, timeUnit);
+        if (testDuration > timeout.time()) {
+            throw new TimeoutRuntimeException(timeout.time(), testDuration, timeUnit);
+        }
+    }
+
+    private static long getTestDuration(long endTestTime, long startTestTime, TimeUnit timeUnit) {
+        long testDuration = endTestTime - startTestTime;
+        if (timeUnit.equals(TimeUnit.SECONDS)) {
+            testDuration = testDuration / 1000;
+        } else if (timeUnit.equals(TimeUnit.MINUTES)) {
+            testDuration = testDuration / (1000 * 60);
+        }
+        return testDuration;
+    }
+
+    private static void handleTimeoutMessage(Method method, TimeoutRuntimeException tre) {
+        System.out.println(ConsoleColors.RED);
+        System.out.printf("[Test method %s] is failed. Test exceeded time limit of %d %s%n",
+                method.getName(), tre.getExpectedTime(), tre.getTimeUnit().name().toLowerCase());
+        System.out.println(ConsoleColors.RESET);
+    }
+
     private static void handleAssertionException(Method method, AssertionsRuntimeException e) {
         System.out.println(ConsoleColors.RED);
-        System.out.println(String.format("[Test method %s] is failed. Expected = [%s]; actual = [%s]", method.getName(), e.getExpected(), e.getActual()));
+        System.out.printf("[Test method %s] is failed. Expected = [%s]; actual = [%s]%n", method.getName(), e.getExpected(), e.getActual());
         System.out.println(ConsoleColors.RESET);
     }
 
     private static void handleSunnyDayScenario(Method method) {
         System.out.println(ConsoleColors.GREEN);
-        System.out.println(String.format("[Test method %s] is successful", method.getName()));
+        System.out.printf("[Test method %s] is successful%n", method.getName());
         System.out.println(ConsoleColors.RESET);
+    }
+
+    private static void handleDescription(Method method) {
+        Description description = method.getAnnotation(Description.class);
+        System.out.print(ConsoleColors.YELLOW);
+        System.out.printf("Description: %s", description.message());
+        System.out.print(ConsoleColors.RESET);
     }
 }
