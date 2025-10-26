@@ -1,10 +1,6 @@
 package com.test.junit;
 
-import com.test.junit.anotation.AfterAll;
-import com.test.junit.anotation.AfterMethod;
-import com.test.junit.anotation.BeforeAll;
-import com.test.junit.anotation.BeforeMethod;
-import com.test.junit.anotation.Test;
+import com.test.junit.anotation.*;
 import com.test.junit.assertion.AssertionsRuntimeException;
 
 import java.lang.annotation.Annotation;
@@ -94,13 +90,23 @@ public class TestRunner {
 
     private static void handleAssertionException(Method method, AssertionsRuntimeException e) {
         System.out.println(ConsoleColors.RED);
-        System.out.println(String.format("[Test method %s] is failed. Expected = [%s]; actual = [%s]", method.getName(), e.getExpected(), e.getActual()));
+        System.out.printf("[Test method %s] is failed. Expected = [%s]; actual = [%s]%n", method.getName(), e.getExpected(), e.getActual());
         System.out.println(ConsoleColors.RESET);
     }
 
     private static void handleSunnyDayScenario(Method method) {
+        if (method.isAnnotationPresent(Description.class)) {
+            handleDescription(method);
+        }
         System.out.println(ConsoleColors.GREEN);
-        System.out.println(String.format("[Test method %s] is successful", method.getName()));
+        System.out.printf("[Test method %s] is successful%n", method.getName());
         System.out.println(ConsoleColors.RESET);
+    }
+
+    private static void handleDescription(Method method) {
+        Description description = method.getAnnotation(Description.class);
+        System.out.print(ConsoleColors.YELLOW);
+        System.out.printf("Description: %s", description.message());
+        System.out.print(ConsoleColors.RESET);
     }
 }

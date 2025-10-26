@@ -1,5 +1,6 @@
 package org.example;
 
+import com.test.junit.anotation.Description;
 import com.test.junit.assertion.Assertions;
 import com.test.junit.anotation.Test;
 import com.test.junit.TestRunner;
@@ -19,6 +20,7 @@ public class TestDemo {
     public static void main(String[] args) {
         TestRunner testRunner = new TestRunner();
         testRunner.register(CalculatorTest.class);
+        testRunner.register(UserServiceTest.class);
         testRunner.run();
     }
 }
@@ -57,6 +59,7 @@ class CalculatorTest {
     }
 
     @Test
+    @Description(message = "Division should return 0 when 1 divided by 2")
     public void testDivMethod() {
         int actual = calculator.div(1, 2);
         int expected = 0;
@@ -64,6 +67,7 @@ class CalculatorTest {
     }
 
     @Test
+    @Description(message = "Division by zero should throw IllegalArgumentException")
     public void testDivMethodShouldThrowException() {
         IllegalArgumentException exception =
                 assertThrow(() -> calculator.div(1, 0), IllegalArgumentException.class);
@@ -147,6 +151,7 @@ class UserService {
 class UserServiceTest {
 
     @Test
+    @Description(message = "Find by id should return actual user when user is present")
     public void testFindByIdShouldReturnUser() {
         User user = new User(100, "Andrii");
         MockConfig<UserRepository> mockConfig = SimpleMockito.mock(UserRepository.class);
